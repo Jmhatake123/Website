@@ -3189,7 +3189,32 @@ function queuedStatusText(type, payload, emergency) {
 // ESP1's built-in watering windows (DEF_WIN_START / DEF_WIN_END in its main.cpp), in minutes after
 // midnight. ESP1 only publishes the window a column is using, so the page keeps the defaults to name
 // them while a column is on its own time.
-const DEFAULT_WINDOWS = { A: [360, 480], B: [480, 600], C: [360, 480] };
+// 30 Nov 2026 (the owner: "change the default time to 6:00 am - 8:00 am. Since i notice the zone B is different"): every
+// column 6:00-8:00 AM, as ESP1_PlanB from 30 Nov 2026. Firmware before it has column B at 8:00-10:00 AM, so the window a
+// column on the default REPORTS wins (defaultWindow()): the page never names a time the rig doesn't use.
+const DEFAULT_WINDOWS = { A: [360, 480], B: [360, 480], C: [360, 480] };
+const seenDefaultWindows = {};      // the default each column last reported while on it (this page's session)
+function validWindow(w) {
+  return Array.isArray(w) && w.length === 2 && Number.isInteger(w[0]) && Number.isInteger(w[1]) &&
+         w[0] >= 0 && w[1] <= 1439 && w[0] < w[1];
+}
+// A column's default watering time: the window ESP1 reports while the column is on its default (that IS ESP1's default),
+// else the last one it reported so, else DEFAULT_WINDOWS.
+function defaultWindow(id) {
+  const z = liveData.sensors?.zones?.[id] || {};
+  if (hasValue(z.schedMode) && Number(z.schedMode) === 0) {
+    const w = windowPairs(z.windows)?.[0] ||
+              (hasValue(z.winStart) && hasValue(z.winEnd) ? [Number(z.winStart), Number(z.winEnd)] : null);
+    if (validWindow(w)) seenDefaultWindows[id] = w;
+  }
+  return seenDefaultWindows[id] || DEFAULT_WINDOWS[id] || [360, 480];
+}
+// Which defaults the zone cards' editors were built with ("Default: ... (once a day)"), so they're rebuilt when ESP1's
+// defaults change (a newer firmware flashed while a page is open).
+function defaultWindowsKey() {
+  return ["A", "B", "C"].map(id => defaultWindow(id).join("-")).join(",");
+}
+let zoneCardsDefaults = "";
 // "Water + Nutrients" (25 Nov 2026, the owner; it was "Water + nutrients when the soil needs them").
 const MODE_TEXT = { AUTO: "Water + Nutrients", IRRIGATION_ONLY: "Water only" };
 // ESP1's own limits for a target (columnTargetInRange() in its main.cpp).
@@ -3446,7 +3471,7 @@ function zoneSettings(id) {
   // shows before the next report does.
   s.operationToday = s.operation ? operationOn(s, rigTodayYmd()) : null;
   // On the default window ESP1 reports the default, whatever own times it has kept; on its own times, those.
-  if (s.sched === 0 && DEFAULT_WINDOWS[id]) s.windows = [DEFAULT_WINDOWS[id]];
+  if (s.sched === 0) s.windows = [defaultWindow(id)];
   else if (s.sched === 1 && s.ownWindows) s.windows = s.ownWindows;
   delete s.ownWindows;
   if (s.windows) [s.ws, s.we] = s.windows[0];
@@ -3460,7 +3485,7 @@ function windowListText(windows) {
 }
 function scheduleText(id, sched, windows) {
   if (sched === 0) {
-    const [ds, de] = DEFAULT_WINDOWS[id] || windows?.[0] || [null, null];
+    const [ds, de] = defaultWindow(id);
     return `${clockSpan(ds, de)} (default)`;
   }
   if (sched === 1 && windows?.length) return `${windowListText(windows)} (${windows.length > 1 ? "my own times" : "my own time"})`;
@@ -3969,7 +3994,7 @@ function readZoneForm(id) {
   if (sched === "1" && d.sched !== "1" && !d.wins[0][0] && !d.wins[0][1]) {
     // Switching to own time starts from the window in use now, not from two blank boxes.
     const s = zoneSettings(id);
-    const [ws, we] = s.sched === 1 && s.windows ? s.windows[0] : (DEFAULT_WINDOWS[id] || [360, 480]);
+    const [ws, we] = s.sched === 1 && s.windows ? s.windows[0] : defaultWindow(id);
     d.wins[0] = [minutesToHhmm(ws), minutesToHhmm(we)];
     fillWindowRow(id, 0);
   }
@@ -4255,6 +4280,7 @@ function renderZonesUI() {
   // Operation + day plan only for firmware that has them (18 Nov 2026). The plan views are built fresh below.
   const planOn = planSupported();
   zoneCardsPlan = planOn;
+  zoneCardsDefaults = defaultWindowsKey();
   Object.keys(planViewKeys).forEach(id => delete planViewKeys[id]);
   Object.keys(zoneWeekKeys).forEach(id => delete zoneWeekKeys[id]);
   activeZones.forEach(zone => {
@@ -4274,7 +4300,7 @@ function renderZonesUI() {
           <dd class="reading-note"${noteId ? ` id="${noteId}"` : ""}>${note}</dd>
         </div>`;
     const draft = canEdit ? zoneDrafts[id] : null;
-    const [defStart, defEnd] = DEFAULT_WINDOWS[id] || [null, null];
+    const [defStart, defEnd] = defaultWindow(id);
 
     const power = canEdit
       ? `<div class="zone-power">
@@ -5208,7 +5234,10 @@ function updateDashboard() {
   // The column editor offers several watering times a day only to firmware that has them, and the first snapshot
   // usually lands after the cards are built.
   // The same for the Operation and day plan, from ESP1 from 18 Nov 2026.
-  if (multiRunSupported() !== zoneCardsMultiRun || planSupported() !== zoneCardsPlan) renderZonesUI();
+  // And the default watering times ESP1 reports (30 Nov 2026), which the editors name; not while an editor is open (a
+  // rebuild would throw its unsaved changes away, and opening or closing one rebuilds the cards anyway).
+  if (multiRunSupported() !== zoneCardsMultiRun || planSupported() !== zoneCardsPlan ||
+      (defaultWindowsKey() !== zoneCardsDefaults && !Object.keys(zoneDrafts).length)) renderZonesUI();
   updateZoneReadings();
 
   renderDiagnostics();

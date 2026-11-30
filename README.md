@@ -307,6 +307,18 @@ while its page is open loses them immediately.
 - **Diagnostics**: an icon and a status dot on each card, values coloured by what they mean, icons in the summary.
 - Test: `..\Website_Dev` `npm run test:ui26` (22 checks).
 
+### 30 Nov 2026: every zone's default watering time 6:00 AM – 8:00 AM (release 2026-11-30.1)
+
+The owner: "change the default time to 6:00 am - 8:00 am. Since i notice the zone B is different default time." Zone B's
+default was 8:00 AM – 10:00 AM; A and C were already 6:00 AM – 8:00 AM. The default is built into ESP1, so the change is
+in its firmware (`ESP1_PlanB`, *web v.4 (2026-11-30 Plan B …)*) and here:
+- `DEFAULT_WINDOWS` is 6:00–8:00 AM for every zone, and **`defaultWindow(id)`** names the window a zone on its default
+  *reports* (else the last one it reported so, else `DEFAULT_WINDOWS`). Until the new firmware is flashed the rig still
+  waters Zone B at 8:00–10:00 AM, and the card and the editor's "Default: …" say so; once it is, 6:00–8:00 AM, without a
+  reload (the zone cards are rebuilt when the reported defaults change).
+- Help (Watering times, and the schedule notes) says 6:00 AM – 8:00 AM for every column.
+- Test: `..\Website_Dev` `npm run test:defaultwin` (8 checks).
+
 ## Tech stack
 
 Vanilla HTML/CSS/JS, no framework or build step · Firebase Realtime Database + Authentication ·
