@@ -122,7 +122,7 @@ The page works with web v.3 firmware too (no litres shown).
   reads the command queue every 3 s and answers each row with a ~100-byte status.
   - **Link ping**: `RECOVER {action:"ping"}` in `irrigation/commands`. Every ESP1 build so far marks it `received` on the
     3 s poll and then refuses it (`no held fault to recover from` / `action must be ...`): no LCD, no SD row, no event, no
-    extra report. ESP1 Plan B (`..\ESP1_PlanB`, not flashed) answers `completed` with `pong|state|manual|block|uptime`,
+    extra report. ESP1 Plan B (`..\ESP1`, not flashed) answers `completed` with `pong|state|manual|block|uptime`,
     which the page uses for the Manual/Test hold (`newerPong()`).
   - **Online** (`esp1Online()`): the report is current **or** ESP1 answered any command row within the same window
     (2 report intervals + 15 s, at least 90 s). Every gate uses it: the controls, the stops, Manual/Test, the tank check,
@@ -150,7 +150,7 @@ The page works with web v.3 firmware too (no litres shown).
     the top left, for everyone (`irrigation/config/site = {name, sub, updatedAt, updatedBy}`; the rules refuse anyone
     else). **Back to the original** removes it.
   - **Download today's log** (Diagnostics, SD card logs): what the website already holds for the rig's today, never a
-    request to the rig. ESP1 Plan B (`..\ESP1_PlanB`, not flashed) keeps it there by itself, only the new lines, every hour
+    request to the rig. ESP1 Plan B (`..\ESP1`, not flashed) keeps it there by itself, only the new lines, every hour
     and after a run or a fault (index `sync: "auto"`).
   - **Pumps and valves:** *"The schedule, forced runs and tests can run."* In Simple mode an animated picture
     (`#sActCard`: pump, valve, sprinkler, plant; on / off / sending / unknown) and a bigger switch.
@@ -159,7 +159,7 @@ The page works with web v.3 firmware too (no litres shown).
   - Rules: `config/site` and `config/zones/$zone/autoStage` (shape only). Tests: `npm run test:features` (18),
     `npm run test:rules-emu` (56). The full reference: `..\Website_Reference_FINAL.md`.
 - **20 Nov 2026, the link fix** (why ESP1 reported every 30 min to hours, not every minute; the firmware side is in
-  `..\ESP1_PlanB\PLAN_B_README.md`, *web v.4 (2026-11-20 Plan B + link fix)*, not flashed when written):
+  `..\ESP1\PLAN_B_README.md`, *web v.4 (2026-11-20 Plan B + link fix)*, not flashed when written):
   - Rules: `irrigation/commands` gains `".indexOn": ["status"]`, so ESP1 can ask "does anything wait?" (2 bytes) instead
     of downloading the newest 10 rows every 3 s. Harmless for 18h; the new firmware falls back without it.
   - Opening the page, or coming back to it, asks ESP1 for a report only when the one on screen is 20 s old or more
@@ -167,7 +167,7 @@ The page works with web v.3 firmware too (no litres shown).
   - Diagnostics (link health) also shows *Reports that waited*, *Connection memory* (ESP1's TLS buffer pool, reserved at
     start) and *Network task stack*, when the firmware publishes them. Test: `npm run test:linkfix` (8).
 - **23 Nov 2026, live while watched** (the owner: "must be realtime but possible that ESP1 can handle"; the firmware side
-  is in `..\ESP1_PlanB\PLAN_B_README.md`, *web v.4 (2026-11-23 Plan B + link fix + live)*, not flashed when written):
+  is in `..\ESP1\PLAN_B_README.md`, *web v.4 (2026-11-23 Plan B + link fix + live)*, not flashed when written):
   - While the page is open **and on screen** it writes `irrigation/viewer/at` (Firebase's time) every 30 s
     (`beatViewer()`, `VIEWER_BEAT_MS`), at once when it comes back into view. ESP1 then reports every 10 s (15 s while
     busy) and soon after a pump or its state changes; with nobody watching, once a minute as before. Older ESP1 builds
@@ -183,7 +183,7 @@ The page works with web v.3 firmware too (no litres shown).
   row, and for one "accepted" (a run or test started) over an hour ago, instead of "pending" for good.
   Test: `npm run test:stuckrow` (6; 5 fail against the website of before).
 - **23 Nov 2026 (evening), bug hunt 2** (the firmware side, *web v.4 (2026-11-23 Plan B + link fix + live, fixes 2)*, is
-  in `..\ESP1_PlanB\PLAN_B_README.md`, not flashed when written):
+  in `..\ESP1\PLAN_B_README.md`, not flashed when written):
   - **Rules: an account's own record must name its own sign-in email** (`users/$uid/email`, compared without letter
     case). User Management shows that email, and approving or deleting an account goes by it, but a new account could
     write any address into its record. Operators' changes to a record are not affected. Sign-up now stores the sign-in's
@@ -311,7 +311,7 @@ while its page is open loses them immediately.
 
 The owner: "change the default time to 6:00 am - 8:00 am. Since i notice the zone B is different default time." Zone B's
 default was 8:00 AM – 10:00 AM; A and C were already 6:00 AM – 8:00 AM. The default is built into ESP1, so the change is
-in its firmware (`ESP1_PlanB`, *web v.4 (2026-11-30 Plan B …)*) and here:
+in its firmware (`ESP1`, *web v.4 (2026-11-30 Plan B …)*) and here:
 - `DEFAULT_WINDOWS` is 6:00–8:00 AM for every zone, and **`defaultWindow(id)`** names the window a zone on its default
   *reports* (else the last one it reported so, else `DEFAULT_WINDOWS`). Until the new firmware is flashed the rig still
   waters Zone B at 8:00–10:00 AM, and the card and the editor's "Default: …" say so; once it is, 6:00–8:00 AM, without a

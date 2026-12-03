@@ -98,6 +98,13 @@
  * pumps are reachable only via TEST_PULSE's manual, operator-confirmed pulse.
  */
 
+/* This website's own release, shown in Diagnostics next to the firmware name (2 Dec 2026).
+ * Until now nothing in the deployed site identified it -- the release was only named in prose in
+ * Website\README.md, so "which script.js is actually live?" could not be answered from the site
+ * itself. That is exactly the question nobody could answer after the OneDrive conflict of
+ * 27-30 Nov 2026. BUMP THIS ON EVERY DEPLOY, same discipline as the firmware's own name string. */
+const SITE_RELEASE = "2026-12-02.2";
+
 const cropDatabase = {
   pechay: { seedling: { n: 70, p: 35, k: 110, ph: 6.0, ec: 1.0, moisture: 65 }, vegetative: { n: 140, p: 50, k: 210, ph: 6.5, ec: 1.5, moisture: 75 } },
   kangkong: { seedling: { n: 60, p: 30, k: 100, ph: 5.5, ec: 0.8, moisture: 75 }, vegetative: { n: 150, p: 45, k: 220, ph: 6.0, ec: 1.2, moisture: 85 } },
@@ -620,7 +627,7 @@ function esp1AnswerProof() {
 
 // A link ping: RECOVER with the action "ping". On every ESP1 build so far it does nothing at all -- no LCD, no SD row,
 // no event, no report: firebasePollCommands() marks it "received" and firebaseCommandTick() refuses it ("no held
-// fault to recover from" / "action must be hold/release/irrigate/normal"). ESP1 Plan B (ESP1_PlanB_link_rescue)
+// fault to recover from" / "action must be hold/release/irrigate/normal"). ESP1 Plan B (ESP1_link_rescue)
 // answers "completed" with "pong|<state>|<manual mode>|<largest memory block>|<uptime s>" instead.
 const LINK_PING_ACTION = "ping";
 function isLinkPingRow(row) {
@@ -3190,7 +3197,7 @@ function queuedStatusText(type, payload, emergency) {
 // midnight. ESP1 only publishes the window a column is using, so the page keeps the defaults to name
 // them while a column is on its own time.
 // 30 Nov 2026 (the owner: "change the default time to 6:00 am - 8:00 am. Since i notice the zone B is different"): every
-// column 6:00-8:00 AM, as ESP1_PlanB from 30 Nov 2026. Firmware before it has column B at 8:00-10:00 AM, so the window a
+// column 6:00-8:00 AM, as ESP1 from 30 Nov 2026. Firmware before it has column B at 8:00-10:00 AM, so the window a
 // column on the default REPORTS wins (defaultWindow()): the page never names a time the rig doesn't use.
 const DEFAULT_WINDOWS = { A: [360, 480], B: [360, 480], C: [360, 480] };
 const seenDefaultWindows = {};      // the default each column last reported while on it (this page's session)
@@ -5593,7 +5600,14 @@ function linkHealthRows(fb) {
     ...(hasValue(fb.reportWaits) ? [["Reports that waited", `${fb.reportWaits} (memory, sign-in or Wi-Fi)`]] : []),
     ...(fb.tlsPool && typeof fb.tlsPool === "object" ? [["Connection memory", tlsPoolText(fb.tlsPool)]] : []),
     ...(hasValue(fb.netStackFree) ? [["Network task stack", `${kb(fb.netStackFree)} never used`]] : []),
-    ...(Number(fb.textFixes) > 0 ? [["Reports with noise cleaned", String(fb.textFixes)]] : [])
+    ...(Number(fb.textFixes) > 0 ? [["Reports with noise cleaned", String(fb.textFixes)]] : []),
+    // 2 Dec 2026 (ESP1 "link fix 2"): 401s the database RULES caused, and whether ESP1 reads the four small nodes
+    // (Refresh, Upload from the rig, Manual/Test, the hold buttons) in one request or one each.
+    ...(Number(fb.denied) > 0 ? [["Refused by the database rules",
+      `${fb.denied} request${Number(fb.denied) === 1 ? "" : "s"}: publish firebase-rules.json again`]] : []),
+    ...(hasValue(fb.smallReads) ? [["Small reads", fb.smallReads === "one"
+      ? "One request (3 s while this page is open, 6 s otherwise)"
+      : "Four requests (the rule for one isn't published yet)"]] : [])
   ];
 }
 
@@ -5617,12 +5631,25 @@ function renderDiagnostics() {
   const current = deviceIsFresh();
   const diagnosticsAvailable = Object.keys(d).length > 0;
   const groups = [
-    ["ESP1's report", [["Report", current ? "Current" : "Stale or unavailable"], ["Received", snapshotAgeText()], ["ESP1 state", liveData.system?.state || "Unavailable"], ["Firmware", !liveData.system ? "Unavailable" : liveData.system.firmware ? String(liveData.system.firmware) : isV3Firmware() ? "web v.3 (or web v.4 before 17 Nov)" : "Older than web v.3"], ["Report size", liveData.meta?.docUsed ? `${liveData.meta.docUsed} / ${liveData.meta.docCapacity} B` : "Unavailable"], ["Last start", bootText()], ["Starts today", hasValue(liveData.system?.bootsToday) ? String(liveData.system.bootsToday) : "Not reported by this firmware"]]],
+    ["ESP1's report", [["Report", current ? "Current" : "Stale or unavailable"], ["Received", snapshotAgeText()], ["ESP1 state", liveData.system?.state || "Unavailable"], ["Firmware", !liveData.system ? "Unavailable" : liveData.system.firmware ? String(liveData.system.firmware) : isV3Firmware() ? "web v.3 (or web v.4 before 17 Nov)" : "Older than web v.3"], ["This website", SITE_RELEASE], ["Report size", liveData.meta?.docUsed ? `${liveData.meta.docUsed} / ${liveData.meta.docCapacity} B` : "Unavailable"], ["Last start", bootText()], ["Starts today", hasValue(liveData.system?.bootsToday) ? String(liveData.system.bootsToday) : "Not reported by this firmware"]]],
     ["Wi-Fi", [["Wi-Fi enabled", booleanText(d.network?.wifiEnabled, "Enabled", "Disabled")], ["Wi-Fi link", booleanText(d.network?.wifiConnected, "Connected", "Disconnected")], ["Signal strength", hasValue(d.network?.wifiRssi) ? `${d.network.wifiRssi} dBm${wifiQualityText(d.network.wifiRssi)}` : "Unavailable"]]],
     ["Link to this website (Firebase)", [["Enabled", booleanText(d.firebase?.enabled, "Enabled", "Disabled")], ["RTDB URL", booleanText(d.firebase?.urlConfigured, "Configured", "Not configured")], ["Device account", booleanText(d.firebase?.deviceCredentialsConfigured, "Configured", "Not configured")], ["Signed in", booleanText(d.firebase?.signedIn, "Yes", "No")], ["Last upload", Number(d.firebase?.attempts || 0) > 0 ? booleanText(d.firebase?.lastUploadOk, "OK", "Failed") : "Not attempted"], ["Last HTTP", Number(d.firebase?.attempts || 0) > 0 ? rawText(d.firebase?.lastHttp) : "Not attempted"], ["TLS validation", booleanText(d.firebase?.tlsValidationEnabled, "Enabled", "Disabled")], ["Last auth issue", rawText(d.firebase?.lastAuthError, "None")], ...linkHealthRows(d.firebase)]],
     ["ThingSpeak graphs", [["Configured", booleanText(d.thingspeak?.configured, "Configured", "Not configured")], ["Last upload", d.thingspeak?.attempted ? booleanText(d.thingspeak?.lastUploadOk, "OK", "Failed") : "Not attempted"]]],
     ["Log upload", [["Goes to", d.logUpload?.target === "firebase" ? "Firebase (SD card logs, below)" : d.logUpload?.target === "supabase" || (!d.logUpload && d.supabase?.configured) ? "Supabase" : "Not configured"], ["Upload", booleanText(d.logUpload ? d.logUpload.busy : d.supabase?.uploadBusy, "In progress", "Idle")], ["Last uploaded day", Number(d.logUpload?.lastUploadedDay || d.supabase?.lastUploadedDay || 0) > 0 ? rawText(d.logUpload?.lastUploadedDay || d.supabase?.lastUploadedDay) : "No completed upload"]]],
     ["Runs and faults", [["Work order", booleanText(d.system?.workOrderActive, "Active", "Inactive")], ["Run waiting to start", booleanText(d.system?.pendingRun, "Yes", "No")], ["Last fault", rawText(d.system?.lastFault === "none" ? "" : d.system?.lastFault, "None") + (explainFaultCode(d.system?.lastFault) ? ` — ${explainFaultCode(d.system?.lastFault)}` : "")], ["Fault time", rigTimeText(rawText(d.system?.lastFaultTime, "None"))], ["System lock", booleanText(d.system?.lcdLocked, "Locked", "Unlocked")], ["Tank check", !d.tankCheck ? "Not reported by this firmware" : d.tankCheck.needed ? "Needed: scheduled runs wait" : "Not needed"]]],
+    // 2 Dec 2026. The rig's other two boards. ESP1 now keeps ESP2 powered instead of cutting it between
+    // waterings, and it can hardware-reset either board on its own; these three rows are how you see that from
+    // here. "None" is the healthy reading for both reset counts -- a number means a board had to be reset, so
+    // the reason is worth finding in the rig's log, not ignoring.
+    ["The rig's other boards", [
+      ["Actuator board power", !hasValue(d.system?.esp2AlwaysOn) ? "Not reported by this firmware"
+        : d.system.esp2AlwaysOn ? "Always on" : "Switched off while idle (firmware before 2 Dec 2026)"],
+      ["Sensor board resets today", !hasValue(d.system?.nanoHwResets) ? "Not reported by this firmware"
+        : Number(d.system.nanoHwResets) === 0 ? "None"
+        : `${d.system.nanoHwResets} by the reset line — check the rig's log`],
+      ["Actuator board resets since start", !hasValue(d.system?.esp2EnResets) ? "Not reported by this firmware"
+        : Number(d.system.esp2EnResets) === 0 ? "None"
+        : `${d.system.esp2EnResets} — check the rig's log`]]],
     ["ESP2 (pumps and valves)", [["Available", booleanText(d.esp2?.available, "Available", "Unavailable")], ["Power", booleanText(d.esp2?.powered, "On", "Off")], ["Communication", booleanText(d.esp2?.communicationLost, "Lost", "OK")], ["Last reply", agoText(d.esp2?.lastResponseAgeMs)]]],
     ["Nano (sensors)", [["Last reading", agoText(d.nano?.lastSampleAgeMs)], ["Air", booleanText(d.nano?.environmentValid, "Valid", "Invalid")], ["Tank", booleanText(d.nano?.tankValid, "Valid", "Invalid")], ["Light", booleanText(d.nano?.lightValid, "Valid", "Invalid")]]],
     // 25 Nov 2026: the battery and solar sensors (and the Battery group) are left out, as on the dashboard; the owner says
