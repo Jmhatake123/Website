@@ -161,6 +161,40 @@
       "blob": {
         "$i": { ".validate": "newData.isString() && newData.val().length <= 65536" }
       },
+      "esp2": {
+        "manifest": {
+          ".validate": "newData.hasChildren(['version', 'bytes', 'md5', 'chunks', 'chunkBytes'])",
+          "version":    { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 31 && !newData.val().contains(',')" },
+          "bytes":      { ".validate": "newData.isNumber() && newData.val() >= 65536 && newData.val() <= 1310720" },
+          "md5":        { ".validate": "newData.isString() && newData.val().length === 32" },
+          "chunks":     { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4096" },
+          "chunkBytes": { ".validate": "newData.isNumber() && newData.val() >= 1024 && newData.val() <= 65536" },
+          "publishedAt":{ ".validate": "newData.isNumber()" },
+          "notes":      { ".validate": "newData.isString() && newData.val().length <= 300" },
+          "$other":     { ".validate": false }
+        },
+        "blob": {
+          "$i": { ".validate": "newData.isString() && newData.val().length <= 65536" }
+        },
+        "$other": { ".validate": false }
+      },
+      "nano": {
+        "manifest": {
+          ".validate": "newData.hasChildren(['version', 'bytes', 'md5', 'chunks', 'chunkBytes'])",
+          "version":    { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 31 && !newData.val().contains(',')" },
+          "bytes":      { ".validate": "newData.isNumber() && newData.val() >= 512 && newData.val() <= 30720" },
+          "md5":        { ".validate": "newData.isString() && newData.val().length === 32" },
+          "chunks":     { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4096" },
+          "chunkBytes": { ".validate": "newData.isNumber() && newData.val() >= 1024 && newData.val() <= 65536" },
+          "publishedAt":{ ".validate": "newData.isNumber()" },
+          "notes":      { ".validate": "newData.isString() && newData.val().length <= 300" },
+          "$other":     { ".validate": false }
+        },
+        "blob": {
+          "$i": { ".validate": "newData.isString() && newData.val().length <= 65536" }
+        },
+        "$other": { ".validate": false }
+      },
       "$other": { ".validate": false }
     },
     "logs": {

@@ -52,7 +52,7 @@
        release. GitHub Pages let a browser keep these files 10 minutes, and a reload could pair a new page with an old
        script (an owner saw the new Step down choice still asking for an account); a new ?v= makes it fetch them anew.
        Firebase Hosting (firebase.json) now tells browsers to check every file on each load, but keep changing ?v=. -->
-  <link rel="stylesheet" href="style.css?v=2026-11-30.1">
+  <link rel="stylesheet" href="style.css?v=2026-12-14.3">
 </head>
 <body>
   <!-- Icons for Simple mode (18 Nov 2026): one hidden sprite, drawn for this site, used as <svg class="si"><use href="#si-…"/></svg>.
@@ -751,10 +751,10 @@
       <!-- In Simple mode this sits behind "Advanced controls" (18 Nov 2026); the buttons and their checks are the same. -->
       <article class="panel s-collapsible" id="restartPanel">
         <button type="button" class="s-collapse-toggle" aria-expanded="false" aria-controls="restartPanel"><svg class="si" aria-hidden="true"><use href="#si-refresh"/></svg><span>Advanced controls: restart a board</span><svg class="si s-chev" aria-hidden="true"><use href="#si-chevron"/></svg></button>
-        <h3>Restart a board<button type="button" class="info-icon" aria-haspopup="dialog" aria-expanded="false" aria-label="About restarting a board" data-info-title="Restart a board" data-info-text="Restarts one of the system's three boards, for when it has stopped answering. ESP1 refuses to restart ESP2 or itself during a run, a pump test or a held fault. The LCD calls this Reboot." data-help="help-controllers">i</button></h3>
+        <h3>Restart a board<button type="button" class="info-icon" aria-haspopup="dialog" aria-expanded="false" aria-label="About restarting a board" data-info-title="Restart a board" data-info-text="Restarts one of the system's three boards, for when it has stopped answering. With ESP1's firmware from 14 Dec 2026 the Nano and ESP2 are restarted by their reset wires, a hard reset that works even when the board has frozen; older firmware asks the board to restart itself. ESP1 refuses to restart ESP2 or itself during a run, a pump test or a held fault. The LCD calls this Reboot." data-help="help-controllers">i</button></h3>
         <ul class="action-list">
-          <li><button id="rebootNanoBtn2" type="button">Restart the Nano</button><span>The sensor board. Soil, air, light and tank readings pause for a moment.</span></li>
-          <li><button id="rebootEsp2Btn2" type="button">Restart ESP2</button><span>The pump and valve board. ESP1 refuses during a run, a pump test or a held fault.</span></li>
+          <li><button id="rebootNanoBtn2" type="button">Restart the Nano</button><span id="rebootNanoHint">The sensor board. Soil, air, light and tank readings pause for a moment.</span></li>
+          <li><button id="rebootEsp2Btn2" type="button">Restart ESP2</button><span id="rebootEsp2Hint">The pump and valve board. ESP1 refuses during a run, a pump test or a held fault.</span></li>
           <li><button id="rebootEsp1Btn2" type="button">Restart ESP1</button><span>The main controller. This website loses contact for about 15 seconds. Refused at the same times as ESP2.</span></li>
         </ul>
         <p id="rebootResult" class="control-result" aria-live="polite"></p>
@@ -1546,12 +1546,12 @@
        runtime, starts empty. aria-live so screen readers announce each one without interrupting. -->
   <div id="toastStack" class="toast-stack" aria-live="polite" role="status"></div>
 
-  <script src="firebase-config.js?v=2026-11-30.1"></script>
+  <script src="firebase-config.js?v=2026-12-14.3"></script>
   <!-- integrity = SHA-384 of these exact versioned files: the browser refuses a file that was changed in transit
        or on the CDN. Bumping the Firebase version means recomputing all three hashes. -->
   <script src="https://www.gstatic.com/firebasejs/12.10.0/firebase-app-compat.js" integrity="sha384-O5/wNvM7EhstFPbW8EjQ4+EVxt5ssTrrsD5QQXo1WNSnqT8YZTNTNeWqlIn6TZuJ" crossorigin="anonymous"></script>
   <script src="https://www.gstatic.com/firebasejs/12.10.0/firebase-auth-compat.js" integrity="sha384-L2TNKoX7aOgI1Y2tPR6ASBqaTfYTi4YkaNvJB7j88BVTCgE17WojiXpA4whvkpcN" crossorigin="anonymous"></script>
   <script src="https://www.gstatic.com/firebasejs/12.10.0/firebase-database-compat.js" integrity="sha384-w5XaThP2kUS+dFT6tTnrl0aOOSC7uNgvw3O0fcqc+tD7NtkA2vX8ZQX6MfhyuaRD" crossorigin="anonymous"></script>
-  <script src="script.js?v=2026-11-30.1"></script>
+  <script src="script.js?v=2026-12-14.3"></script>
 </body>
 </html>

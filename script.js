@@ -103,7 +103,7 @@
  * Website\README.md, so "which script.js is actually live?" could not be answered from the site
  * itself. That is exactly the question nobody could answer after the OneDrive conflict of
  * 27-30 Nov 2026. BUMP THIS ON EVERY DEPLOY, same discipline as the firmware's own name string. */
-const SITE_RELEASE = "2026-12-02.2";
+const SITE_RELEASE = "2026-12-14.3";   // board firmware (ota.esp2Version / nanoVersion / board); 14.2: why the boards restarted; 14.1: wiredReboot hints
 
 const cropDatabase = {
   pechay: { seedling: { n: 70, p: 35, k: 110, ph: 6.0, ec: 1.0, moisture: 65 }, vegetative: { n: 140, p: 50, k: 210, ph: 6.5, ec: 1.5, moisture: 75 } },
@@ -5187,10 +5187,75 @@ function soilWetDefault() {
 function wetEffPercent(wet, start) { return Math.min(100, Math.max(Number(wet), Number(start) + THRESH_MIN_GAP)); }
 function thresholdsSupported() { return hasValue(liveData.system?.soilWetPct) && hasValue(liveData.system?.resPausePct); }
 function zoneThresholdsSupported() { return Object.values(liveData.sensors?.zones || {}).some(z => hasValue(z?.soilStartPct)); }
-// Below this no run starts (ESP1 reports 18 to 50 %; older firmware is fixed at 18 %).
+// The reservoir pause (ESP1 reports 18 to 50 %; older firmware is fixed at 18 %). Below it no run starts -- or, on
+// firmware with system.resProbe (3 Dec 2026), a run starts and checks the water is really there (resProbes()).
 function resPausePercent() {
   const v = Number(liveData.system?.resPausePct);
   return Number.isFinite(v) && v >= RIG_RES_LOW_PCT && v <= RES_PAUSE_MAX ? v : RIG_RES_LOW_PCT;
+}
+/* RESERVOIR PROBE (ESP1 web v.4 2026-12-03c, system.resProbe). The owner, 3 Dec 2026: condensation on the reservoir's
+ * ultrasonic head makes it read the tank empty, early mornings above all. Under the pause a run is no longer refused: it
+ * starts, and ESP2 stops the transfer pump within about 10 s if the mixing tank doesn't rise (RES_EMPTY). Older firmware
+ * (no key) still waits, so every reservoir warning below is worded by this. */
+function resProbes() { return liveData.system?.resProbe === true; }
+// The one sentence for "the reservoir reads under the pause", per firmware. `tail` ends the old firmware's version.
+function resLowSentence(pause, tail) {
+  return resProbes()
+    ? `The reservoir reads under ${pause} %. Runs still start and check it: the pump stops within about 10 s if no water comes (a wet sensor head can read the tank empty).`
+    : `The reservoir is below ${pause} %, so ${tail}`;
+}
+/* WIRED RESTARTS (ESP1 web v.4 2026-12-14a, system.wiredReboot). The owner, 14 Dec 2026: "the reset are wired up ...
+ * hard reset instead of soft reset". Restart the Nano pulses its RESET wire (ESP1 GPIO32) and Restart ESP2 its EN wire
+ * (GPIO14), so either works on a board that has frozen. The website still sends the same REBOOT {target}; ESP1 decides
+ * how. Older firmware (no key) asks the board over its serial line, so the hints are worded by this. */
+function wiredReboot() { return liveData.system?.wiredReboot === true; }
+function syncRebootHints() {
+  const wired = wiredReboot();
+  setText("rebootNanoHint", wired
+    ? "The sensor board, by its reset wire: a hard reset that works even if it has frozen. Readings pause for about 3 seconds. Refused while a pump runs."
+    : "The sensor board. Soil, air, light and tank readings pause for a moment.");
+  setText("rebootEsp2Hint", wired
+    ? "The pump and valve board, by its EN reset wire: a hard reset. The relay board is switched off while it restarts. Refused during a run, a pump test, a held fault, an emergency stop, LCD Testing or a pulse."
+    : "The pump and valve board. ESP1 refuses during a run, a pump test or a held fault.");
+}
+/* BOOT REASONS (ESP1 web v.4 2026-12-14b, diagnostics.system.nanoBoot / esp2Boot = {why, agoS, today, fault}). The owner,
+ * 14 Dec 2026: "Add nano report when restart, also add esp2 report when restart." Why the board last restarted, when,
+ * and how many times today. ESP1 names its own wire pulses (RESET_WIRE / EN_RESET); a brown-out, a watchdog, a crash,
+ * ESP2 losing its permanent supply or the Nano's RESET pin with no pulse from ESP1 come with fault: true. */
+const BOOT_WHY_WORDS = {
+  POWER_ON: "power switched on or restored", BROWNOUT: "a supply dip (brown-out): check its power and wiring",
+  WATCHDOG: "it hung and its watchdog restarted it", PANIC: "it crashed",
+  RESET_WIRE: "ESP1 pulsed its reset wire", RESET_PIN: "its RESET pin with no pulse from ESP1: the reset button, or noise on that line",
+  EN_RESET: "ESP1 pulsed its EN reset wire", EXT_PIN: "an external reset", REQUESTED: "ESP1 asked it to restart",
+  RESET_SELF: "ESP1 asked it to restart", IDLE_RESET: "its daily self-restart after 24 h idle",
+  SOFTWARE: "its own software restarted it", DEEPSLEEP: "waking from sleep", OTHER: "an unknown cause",
+  UNREPORTED: "its firmware doesn't say why (older than 14 Dec 2026)",
+  UPDATED: "it restarted into new firmware sent by ESP1"
+};
+// FIRMWARE RELAY (14 Dec 2026): ESP1 updates ESP2 and the Nano. What each says it runs ("" = not said: firmware older
+// than 14 Dec 2026, or ESP1 has not asked yet), and where an update of one of them has got to.
+function boardFirmwareText(ota, key) {
+  if (!ota || !(key in ota)) return "Not reported by this firmware";
+  return ota[key] ? rawText(ota[key]) : "Not reported yet (older firmware, or not asked yet)";
+}
+function boardUpdateText(ota) {
+  if (!ota || !("esp2Version" in ota)) return "Not reported by this firmware";
+  const who = ota.board === "NANO" ? "Sensor board" : ota.board === "ESP2" ? "Actuator board" : "ESP1";
+  if (ota.state && ota.state !== "idle") {
+    const pct = Number(ota.of) > 0 ? " " + Math.floor(100 * Number(ota.bytes || 0) / Number(ota.of)) + "%" : "";
+    return who + ": " + ota.state + pct + (ota.target ? " (" + rawText(ota.target) + ")" : "");
+  }
+  return ota.lastBoard ? "Last: " + rawText(ota.lastBoard) : "None since ESP1 started";
+}
+function boardBootText(boot, esp2) {
+  if (!boot) return "Not reported by this firmware";
+  if (boot.why === "NONE") return "None since ESP1 started";
+  let words = BOOT_WHY_WORDS[boot.why] || `${rawText(boot.why)}`;
+  if (esp2 && boot.why === "POWER_ON") words = "it lost power (its supply is meant to be permanent)";
+  const snapshotAge = hasValue(liveData.meta?.updatedAt) ? Math.max(0, serverNow() - Number(liveData.meta.updatedAt)) : 0;
+  const ago = hasValue(boot.agoS) ? `, ${agoText(Number(boot.agoS) * 1000 + snapshotAge)}` : "";
+  const today = Number(boot.today) > 0 ? ` · ${boot.today} restart${Number(boot.today) === 1 ? "" : "s"} today` : "";
+  return `${boot.fault ? "Fault: " : ""}${words}${ago}${today}`;
 }
 function zoneStartPercent(id) { return zoneSettings(id).startPct; }
 
@@ -5228,6 +5293,7 @@ function updateDashboard() {
   // "remove the solar reading and battery reading ... maybe the sensors may not be installed".
   syncForceColumnOptions();
   syncPulseTargetOptions();
+  syncRebootHints();
 
   const fresh = deviceIsFresh();
   setDeviceStatus("systemState", system.state || "WAITING FOR DATA", fresh ? "active" : "off");
@@ -5649,7 +5715,12 @@ function renderDiagnostics() {
         : `${d.system.nanoHwResets} by the reset line — check the rig's log`],
       ["Actuator board resets since start", !hasValue(d.system?.esp2EnResets) ? "Not reported by this firmware"
         : Number(d.system.esp2EnResets) === 0 ? "None"
-        : `${d.system.esp2EnResets} — check the rig's log`]]],
+        : `${d.system.esp2EnResets} — check the rig's log`],
+      ["Sensor board last restart", boardBootText(d.system?.nanoBoot, false)],
+      ["Actuator board last restart", boardBootText(d.system?.esp2Boot, true)],
+      ["Sensor board firmware", boardFirmwareText(d.ota, "nanoVersion")],
+      ["Actuator board firmware", boardFirmwareText(d.ota, "esp2Version")],
+      ["Board firmware update", boardUpdateText(d.ota)]]],
     ["ESP2 (pumps and valves)", [["Available", booleanText(d.esp2?.available, "Available", "Unavailable")], ["Power", booleanText(d.esp2?.powered, "On", "Off")], ["Communication", booleanText(d.esp2?.communicationLost, "Lost", "OK")], ["Last reply", agoText(d.esp2?.lastResponseAgeMs)]]],
     ["Nano (sensors)", [["Last reading", agoText(d.nano?.lastSampleAgeMs)], ["Air", booleanText(d.nano?.environmentValid, "Valid", "Invalid")], ["Tank", booleanText(d.nano?.tankValid, "Valid", "Invalid")], ["Light", booleanText(d.nano?.lightValid, "Valid", "Invalid")]]],
     // 25 Nov 2026: the battery and solar sensors (and the Battery group) are left out, as on the dashboard; the owner says
@@ -6522,7 +6593,7 @@ function upNextBlockText() {
   if (d.webManual?.held === true) reasons.push("Manual/Test is open: nothing starts by itself until it is closed.");
   if (d.tankCheck?.needed === true) reasons.push("The mixing tank must be checked first: no zone is watered by the schedule until someone confirms it (the banner at the top).");
   const reservoir = Number(liveData.sensors?.reservoirLevel);
-  if (hasValue(liveData.sensors?.reservoirLevel) && reservoir < resPausePercent()) reasons.push(`The reservoir is under ${resPausePercent()} %: no zone is watered until it is refilled.`);
+  if (hasValue(liveData.sensors?.reservoirLevel) && reservoir < resPausePercent()) reasons.push(resLowSentence(resPausePercent(), "no zone is watered until it is refilled."));
   return reasons.join(" ");
 }
 
@@ -7047,7 +7118,7 @@ document.getElementById("sysThreshSendBtn")?.addEventListener("click", () => {
   }
   if (start === 0 && !confirm("Soil start 0% means no zone will ever be dry enough, so scheduled watering stops. Send it anyway?")) { show("Nothing was sent.", false); return; }
   const level = liveData.sensors?.reservoirLevel;
-  if (newLines && res > resPausePercent() && hasValue(level) && Number(level) < res &&
+  if (newLines && !resProbes() && res > resPausePercent() && hasValue(level) && Number(level) < res &&
       !confirm(`The reservoir is at ${Math.round(Number(level))} % now, under the new pause of ${res} %. No zone will be watered until it is refilled above ${res} %. Send it anyway?`)) {
     show("Nothing was sent.", false); return;
   }
@@ -8823,7 +8894,7 @@ function simpleSituation() {
   if (run.active && run.phase === "error") bad.push("The last run stopped with a problem. The controller's screen says what happened.");
   if (actuationsAreOff()) warn.push("Pumps and valves are switched off, so nothing runs, not even the schedule.");
   const res = liveData.sensors?.reservoirLevel;
-  if (hasValue(res) && Number(res) < resPausePercent()) warn.push(`The reservoir is below ${resPausePercent()} %, so watering waits until it is refilled.`);
+  if (hasValue(res) && Number(res) < resPausePercent()) warn.push(resLowSentence(resPausePercent(), "watering waits until it is refilled."));
   // Too wet (18 Nov 2026): a warning, never a stop. (25 Nov 2026, the owner: no "Check for a leak or a stuck valve.")
   const wet = ["A", "B", "C"].filter(id => simpleSoilState(id).tone === "wet");
   if (wet.length) warn.push(`${zoneNamesText(wet)} ${wet.length > 1 ? "are" : "is"} too wet.`);
@@ -8972,7 +9043,7 @@ function simpleNextBlockText() {
   if (d.webManual?.held === true) reasons.push("Testing by hand is open, so nothing starts by itself.");
   if (d.tankCheck?.needed === true) reasons.push("The mixing tank must be checked first (see the banner at the top).");
   const res = liveData.sensors?.reservoirLevel;
-  if (hasValue(res) && Number(res) < resPausePercent()) reasons.push(`The reservoir is below ${resPausePercent()} %, so nothing is watered until it is refilled.`);
+  if (hasValue(res) && Number(res) < resPausePercent()) reasons.push(resLowSentence(resPausePercent(), "nothing is watered until it is refilled."));
   return reasons.join(" ");
 }
 
@@ -9055,9 +9126,15 @@ function renderSimpleDashboard() {
   sTone("sRes", !res.known || stale ? "none" : low ? "warn" : "water");
   const mark = document.getElementById("sResMark");
   if (mark) mark.style.left = `${pause}%`;
-  sSet("sResHint", low ? `Under ${pause} %: watering waits until it is refilled, so the pumps never run dry.`
-    : `Watering pauses below ${pause} % (the line), so the pumps never run dry.`);
-  setText("reservoirNote", `Runs wait below ${pause} %`);
+  if (resProbes()) {
+    sSet("sResHint", low ? `Reads under ${pause} %. Runs still start and check it: the pump stops within about 10 s if no water comes.`
+      : `Below ${pause} % (the line) a run checks the water is really there before it carries on.`);
+    setText("reservoirNote", `Runs check below ${pause} %`);
+  } else {
+    sSet("sResHint", low ? `Under ${pause} %: watering waits until it is refilled, so the pumps never run dry.`
+      : `Watering pauses below ${pause} % (the line), so the pumps never run dry.`);
+    setText("reservoirNote", `Runs wait below ${pause} %`);
+  }
   const mix = renderSimpleTank("sMix", sensors.mixingLevel, sensors.mixingLiters, rawTank.mixingStatus, stale);
   sTone("sMix", !mix.known || stale ? "none" : "mix");
 
