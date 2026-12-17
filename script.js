@@ -103,7 +103,7 @@
  * Website\README.md, so "which script.js is actually live?" could not be answered from the site
  * itself. That is exactly the question nobody could answer after the OneDrive conflict of
  * 27-30 Nov 2026. BUMP THIS ON EVERY DEPLOY, same discipline as the firmware's own name string. */
-const SITE_RELEASE = "2026-12-14.3";   // board firmware (ota.esp2Version / nanoVersion / board); 14.2: why the boards restarted; 14.1: wiredReboot hints
+const SITE_RELEASE = "2026-12-16.1";   // Supabase gone from the Log upload row; 14.3: board firmware (ota.esp2Version / nanoVersion / board); 14.2: why the boards restarted; 14.1: wiredReboot hints
 
 const cropDatabase = {
   pechay: { seedling: { n: 70, p: 35, k: 110, ph: 6.0, ec: 1.0, moisture: 65 }, vegetative: { n: 140, p: 50, k: 210, ph: 6.5, ec: 1.5, moisture: 75 } },
@@ -5701,7 +5701,7 @@ function renderDiagnostics() {
     ["Wi-Fi", [["Wi-Fi enabled", booleanText(d.network?.wifiEnabled, "Enabled", "Disabled")], ["Wi-Fi link", booleanText(d.network?.wifiConnected, "Connected", "Disconnected")], ["Signal strength", hasValue(d.network?.wifiRssi) ? `${d.network.wifiRssi} dBm${wifiQualityText(d.network.wifiRssi)}` : "Unavailable"]]],
     ["Link to this website (Firebase)", [["Enabled", booleanText(d.firebase?.enabled, "Enabled", "Disabled")], ["RTDB URL", booleanText(d.firebase?.urlConfigured, "Configured", "Not configured")], ["Device account", booleanText(d.firebase?.deviceCredentialsConfigured, "Configured", "Not configured")], ["Signed in", booleanText(d.firebase?.signedIn, "Yes", "No")], ["Last upload", Number(d.firebase?.attempts || 0) > 0 ? booleanText(d.firebase?.lastUploadOk, "OK", "Failed") : "Not attempted"], ["Last HTTP", Number(d.firebase?.attempts || 0) > 0 ? rawText(d.firebase?.lastHttp) : "Not attempted"], ["TLS validation", booleanText(d.firebase?.tlsValidationEnabled, "Enabled", "Disabled")], ["Last auth issue", rawText(d.firebase?.lastAuthError, "None")], ...linkHealthRows(d.firebase)]],
     ["ThingSpeak graphs", [["Configured", booleanText(d.thingspeak?.configured, "Configured", "Not configured")], ["Last upload", d.thingspeak?.attempted ? booleanText(d.thingspeak?.lastUploadOk, "OK", "Failed") : "Not attempted"]]],
-    ["Log upload", [["Goes to", d.logUpload?.target === "firebase" ? "Firebase (SD card logs, below)" : d.logUpload?.target === "supabase" || (!d.logUpload && d.supabase?.configured) ? "Supabase" : "Not configured"], ["Upload", booleanText(d.logUpload ? d.logUpload.busy : d.supabase?.uploadBusy, "In progress", "Idle")], ["Last uploaded day", Number(d.logUpload?.lastUploadedDay || d.supabase?.lastUploadedDay || 0) > 0 ? rawText(d.logUpload?.lastUploadedDay || d.supabase?.lastUploadedDay) : "No completed upload"]]],
+    ["Log upload", [["Goes to", d.logUpload?.target === "firebase" ? "Firebase (SD card logs, below)" : d.logUpload ? "Nowhere (website sync is off)" : "Unavailable"], ["Upload", booleanText(d.logUpload?.busy, "In progress", "Idle")], ["Last uploaded day", Number(d.logUpload?.lastUploadedDay || 0) > 0 ? rawText(d.logUpload.lastUploadedDay) : "No completed upload"]]],
     ["Runs and faults", [["Work order", booleanText(d.system?.workOrderActive, "Active", "Inactive")], ["Run waiting to start", booleanText(d.system?.pendingRun, "Yes", "No")], ["Last fault", rawText(d.system?.lastFault === "none" ? "" : d.system?.lastFault, "None") + (explainFaultCode(d.system?.lastFault) ? ` — ${explainFaultCode(d.system?.lastFault)}` : "")], ["Fault time", rigTimeText(rawText(d.system?.lastFaultTime, "None"))], ["System lock", booleanText(d.system?.lcdLocked, "Locked", "Unlocked")], ["Tank check", !d.tankCheck ? "Not reported by this firmware" : d.tankCheck.needed ? "Needed: scheduled runs wait" : "Not needed"]]],
     // 2 Dec 2026. The rig's other two boards. ESP1 now keeps ESP2 powered instead of cutting it between
     // waterings, and it can hardware-reset either board on its own; these three rows are how you see that from
@@ -8314,7 +8314,7 @@ function finishRefresh(gotReport, message) {
 }
 document.getElementById("refreshBtn")?.addEventListener("click", requestRefresh);
 
-/* ---- SD card logs (2026-11-17: the Supabase upload expired; the daily CSV now comes through Firebase) ---------------
+/* ---- SD card logs (2026-11-17: the daily CSV comes through Firebase; Supabase removed from the firmware 16 Dec 2026) -
  * ESP1 puts each day under logs/files/<yyyymmdd>/<nnnn> (pieces of ~6 KB; 12 KB before 17 Nov evening) with logs/index/<yyyymmdd> saying how far it
  * got. The list follows logs/index live; Download joins the pieces into the CSV; "Upload from the rig" writes
  * irrigation/logRequest, which ESP1 polls every 30 s (FB_LOGREQ_POLL_MS; every 10 s only on 17-18 Nov 2026 f). Operators
